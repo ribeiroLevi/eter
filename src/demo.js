@@ -1,0 +1,346 @@
+// ÉTER — patches de demonstração (A–J). Cada um mostra um jeito diferente de usar os módulos.
+// Formato compacto: módulos [id, tipo, x, y, params] · cabos [de, porta, para, porta, cor, profundidade CV]
+
+const R = '#ff5d5d', O = '#ffb547', Y = '#ffe066', G = '#6ee7a8', C = '#4cc9f0', B = '#7b8cff', P = '#d27bff', K = '#ff7ab6', W = '#f2efe8', D = '#3b3f48', M = '#7dffa8';
+
+const mk = (mods, cables) => ({
+  v: 1,
+  mods: mods.map(([id, type, x, y, params = {}]) => ({ id, type, x, y, params })),
+  cables: cables.map(([fm, fp, tm, tp, color, amt], i) => ({ id: 'c' + (i + 1), from: { m: fm, p: fp }, to: { m: tm, p: tp }, color, amt })),
+});
+
+/* A · PAISAGEM — um pulso que vira paisagem.
+ * clock → euclid pinga o LPG · seq toca o VCO · coro filtrado por LFO · tudo → eco → névoa → catedral */
+export const DEMO = mk([
+  ['m1', 'CLOCK', 0, 0, { bpm: 84 }],
+  ['m2', 'EUCLID', 1, 0, { steps: 8, fill: 3, rot: 0, prob: 0.9 }],
+  ['m3', 'SEQ', 3, 0, { scale: 5, range: 2 }],
+  ['m4', 'TURING', 7, 0, { change: 0.12, range: 1, scale: 4 }],
+  ['m5', 'LFO', 9, 0, { rate: 0.05 }],
+  ['m6', 'ENV', 10, 0, {}],
+  ['m7', 'NOISE', 11, 0, {}],
+  ['m8', 'QUANT', 12, 0, {}],
+  ['m9', 'ATTEN', 12, 1, { amt: 0.12, off: 0 }],
+  ['m10', 'VCA', 13, 0, {}],
+  ['m11', 'VCO', 0, 2, { tune: -1, shape: 1.15 }],
+  ['m12', 'LPG', 2, 2, { decay: 0.9, mode: 1, res: 0.3 }],
+  ['m13', 'DRONE', 3, 2, { tune: -2, chord: 3, tone: 0.35 }],
+  ['m14', 'VCF', 5, 2, { cut: 450, res: 0.35, amt: 0.45 }],
+  ['m15', 'MIX', 6, 2, { l1: 0.85, l2: 0.4, p1: -0.25, p2: 0.25 }],
+  ['m16', 'DELAY', 8, 2, { time: 0.53, fb: 0.6, mix: 0.45 }],
+  ['m17', 'SCOPE', 10, 2, {}],
+  ['m18', 'GRAIN', 0, 4, { mix: 1, dens: 9, pos: 0.15 }],
+  ['m19', 'REVERB', 3, 4, { decay: 12, size: 0.8, shimmer: 0.3, mix: 0.5 }],
+  ['m20', 'OUTPUT', 6, 4, { vol: 0.85 }],
+], [
+  ['m1', 'x2', 'm2', 'clk', Y], ['m1', 'x1', 'm3', 'clk', O], ['m1', 'd4', 'm4', 'clk', Y],
+  ['m3', 'pitch', 'm11', 'pitch', C], ['m2', 'gate', 'm12', 'ping', R], ['m11', 'out', 'm12', 'in', B],
+  ['m12', 'out', 'm15', 'i1', G], ['m13', 'L', 'm14', 'in', P], ['m5', 'uni', 'm14', 'cv', K],
+  ['m14', 'out', 'm15', 'i2', P], ['m15', 'L', 'm16', 'inL', W], ['m15', 'R', 'm16', 'inR', W],
+  ['m5', 'rnd', 'm9', 'in', K], ['m9', 'out', 'm16', 'time', O], ['m16', 'L', 'm19', 'inL', C],
+  ['m16', 'R', 'm19', 'inR', C], ['m12', 'out', 'm18', 'in', G], ['m4', 'cv', 'm18', 'pitch', Y],
+  ['m18', 'L', 'm19', 'inL', K], ['m18', 'R', 'm19', 'inR', K], ['m19', 'L', 'm20', 'L', D],
+  ['m19', 'R', 'm20', 'R', D], ['m19', 'L', 'm17', 'a', B], ['m12', 'out', 'm17', 'b', G],
+]);
+
+/* B · BATIDA — bateria → sidechain no coro · baixo MACRO no ladder · mesa com envio p/ eco
+ * EQ → compressor → limiter → saída · LFO modulando knobs pelas mini-portas de CV */
+const DEMO_BEAT = mk([
+  ['m1', 'CLOCK', 0, 0, { bpm: 118 }],
+  ['m2', 'DRUMS', 1, 0, { swing: 0.18, chance: 0.08 }],
+  ['m3', 'SEQ', 7, 0, { scale: 2, range: 1, glide: 0.08, s0: 0, s1: 0, s2: 0.6, s3: 0.25, s4: 0, s5: 0.85, s6: 0.4, s7: 0.15 }],
+  ['m4', 'MACRO', 11, 0, { model: 2, tune: -2, harm: 0.25, timbre: 0.35, morph: 0.4, decay: 0.35 }],
+  ['m5', 'LADDER', 13, 0, { cut: 520, res: 0.55, drive: 0.35 }],
+  ['m6', 'LFO', 14, 0, { rate: 0.09 }],
+  ['m7', 'DRONE', 15, 0, { tune: -1, chord: 3, tone: 0.45 }],
+  ['m8', 'DUCK', 17, 0, { depth: 0.85, rel: 0.28 }],
+  ['m9', 'CONSOLE', 7, 2, { v0: 0.85, p0: -1, v1: 0.85, p1: 1, v2: 0.75, s2: 0.12, v3: 0.5, p3: -1, s3: 0.35, v4: 0.5, p4: 1, s4: 0.35, ret: 0.5 }],
+  ['m10', 'DELAY', 11, 2, { mix: 1, fb: 0.45, div: 3, tone: 0.45 }],
+  ['m11', 'COMP', 13, 2, { thr: -16, ratio: 3, atk: 0.01, rel: 0.12, makeup: 3 }],
+  ['m12', 'LIMIT', 15, 2, { gain: 2, ceil: -0.8 }],
+  ['m13', 'OUTPUT', 17, 2, { vol: 0.75 }],
+  ['m14', 'EQ', 11, 4, { lg: 2, lf: 90, mg: -2.5, mf: 400, mq: 0.8, hg: 2, hf: 8000, hp: 28 }],
+], [
+  ['m1', 'x4', 'm2', 'clk', O], ['m1', 'x2', 'm3', 'clk', Y], ['m1', 'x1', 'm10', 'clk', Y],
+  ['m3', 'pitch', 'm4', 'pitch', C], ['m3', 'gate', 'm4', 'trig', R], ['m4', 'out', 'm5', 'in', B],
+  ['m6', 'uni', 'm5', '@cut', M, 0.35], ['m6', 'bi', 'm4', '@timbre', M, 0.3],
+  ['m7', 'L', 'm8', 'inL', P], ['m7', 'R', 'm8', 'inR', P], ['m2', 'gbd', 'm8', 'trig', R],
+  ['m2', 'L', 'm9', 'i1', W], ['m2', 'R', 'm9', 'i2', W], ['m5', 'lp', 'm9', 'i3', B],
+  ['m8', 'L', 'm9', 'i4', P], ['m8', 'R', 'm9', 'i5', P], ['m9', 'send', 'm10', 'inL', O],
+  ['m10', 'L', 'm9', 'retL', C], ['m10', 'R', 'm9', 'retR', C], ['m9', 'L', 'm14', 'inL', G],
+  ['m9', 'R', 'm14', 'inR', G], ['m14', 'L', 'm11', 'inL', G], ['m14', 'R', 'm11', 'inR', G],
+  ['m11', 'L', 'm12', 'inL', D], ['m11', 'R', 'm12', 'inR', D], ['m12', 'L', 'm13', 'L', D], ['m12', 'R', 'm13', 'R', D],
+]);
+
+/* C · TIMBRE — escultura de timbre: o MACRO em modo vogal passa por dobra e filtro formante,
+ * a MARÉ gira timbre/morph/vogal em quadratura. ESPECTRO compara o som cru (A) com o processado (B). */
+const DEMO_TIMBRE = mk([
+  ['m1', 'CLOCK', 0, 0, { bpm: 96 }],
+  ['m2', 'TURING', 1, 0, { change: 0.2, range: 2, scale: 4, len: 8 }],
+  ['m3', 'SLEW', 3, 0, { rise: 0.06, fall: 0.06 }],
+  ['m4', 'MACRO', 4, 0, { model: 3, tune: -2, harm: 0.4, timbre: 0.5, morph: 0.5 }],
+  ['m5', 'MARE', 6, 0, { rate: 0.07 }],
+  ['m6', 'FOLD', 7, 0, { fold: 0.25, sym: 0.1 }],
+  ['m7', 'LFO', 8, 0, { rate: 0.11, shape: 1 }],
+  ['m8', 'VOWEL', 9, 0, { vowel: 1, res: 0.6 }],
+  ['m9', 'EUCLID', 10, 0, { steps: 8, fill: 5, rot: 1, prob: 0.95 }],
+  ['m10', 'LPG', 12, 0, { decay: 1.2, mode: 1, res: 0.35 }],
+  ['m11', 'ESPECTRO', 0, 2, { smooth: 0.7, mode: 1 }],
+  ['m12', 'CASCATA', 3, 2, { pal: 0, range: 70 }],
+  ['m13', 'DELAY', 6, 2, { div: 3, fb: 0.45, mix: 0.35, spread: 0.8 }],
+  ['m14', 'REVERB', 8, 2, { decay: 6, size: 0.7, shimmer: 0.15, mix: 0.35 }],
+  ['m15', 'OUTPUT', 11, 2, { vol: 0.8 }],
+], [
+  ['m1', 'x2', 'm2', 'clk', Y], ['m1', 'x2', 'm9', 'clk', Y], ['m1', 'x1', 'm13', 'clk', O],
+  ['m2', 'cv', 'm3', 'in', C], ['m3', 'out', 'm4', 'pitch', C],
+  ['m5', 'p0', 'm4', '@timbre', M, 0.4], ['m5', 'p90', 'm4', '@morph', M, 0.4], ['m5', 'p180', 'm8', '@vowel', M, 0.5],
+  ['m4', 'out', 'm6', 'in', B], ['m7', 'bi', 'm6', 'cv', K], ['m6', 'out', 'm8', 'in', P],
+  ['m8', 'out', 'm10', 'in', P], ['m9', 'gate', 'm10', 'ping', R],
+  ['m4', 'out', 'm11', 'in', B], ['m10', 'out', 'm11', 'b', G], ['m10', 'out', 'm12', 'in', G],
+  ['m10', 'out', 'm13', 'inL', G], ['m13', 'L', 'm14', 'inL', C], ['m13', 'R', 'm14', 'inR', C],
+  ['m14', 'L', 'm15', 'L', D], ['m14', 'R', 'm15', 'R', D],
+]);
+
+/* D · ATRATORES — caos dirigindo percussão: autômato celular dispara metal, bola quicando e mapa logístico;
+ * Lorenz afina o ressonador. SCOPE em XY desenha a borboleta, FASE e MANDALA mostram o resultado. */
+const DEMO_CHAOS = mk([
+  ['m1', 'CLOCK', 0, 0, { bpm: 100 }],
+  ['m2', 'AUTOMATA', 1, 0, { rule: 90, mut: 0.03 }],
+  ['m3', 'LORENZ', 3, 0, { rate: 0.25 }],
+  ['m4', 'QUANT', 5, 0, { scale: 5 }],
+  ['m5', 'LOGIST', 6, 0, { r: 3.82 }],
+  ['m6', 'BOUNCE', 7, 0, { grav: 0.35, elast: 0.8 }],
+  ['m7', 'METAL', 8, 0, { tune: 330, ratio: 5, index: 0.4, decay: 0.45, level: 0.75 }],
+  ['m8', 'RESON', 10, 0, { tune: -1, struct: 0.7, decay: 0.8, bright: 0.6 }],
+  ['m9', 'GOTAS', 12, 0, { dens: 0.5, decay: 1.5, scale: 4, range: 3 }],
+  ['m10', 'MIX', 14, 0, { l1: 0.8, p1: -0.4, l2: 1, p2: -0.8, l3: 1, p3: 0.8, master: 1.4 }],
+  ['m11', 'REVERB', 0, 2, { decay: 14, size: 0.85, shimmer: 0.35, mix: 0.45 }],
+  ['m12', 'OUTPUT', 3, 2, { vol: 0.95 }],
+  ['m13', 'FASE', 5, 2, { tau: 60, trail: 0.6 }],
+  ['m14', 'MANDALA', 7, 2, { sym: 7, spin: 0.2 }],
+  ['m15', 'SCOPE', 9, 2, { xy: 1, gain: 1, time: 1 }],
+], [
+  ['m1', 'x2', 'm2', 'clk', Y],
+  ['m2', 'g1', 'm7', 'trig', R], ['m2', 'g2', 'm6', 'trig', O], ['m2', 'g3', 'm5', 'trig', O], ['m2', 'g4', 'm3', 'kick', Y],
+  ['m3', 'x', 'm4', 'in', C], ['m4', 'out', 'm8', 'pitch', C], ['m3', 'z', 'm8', '@struct', M, 0.4],
+  ['m5', 'cv', 'm7', '@index', M, 0.5], ['m5', 'gate', 'm8', 'trig', R], ['m6', 'gate', 'm9', 'trig', R],
+  ['m7', 'out', 'm10', 'i1', B], ['m8', 'L', 'm10', 'i2', P], ['m8', 'R', 'm10', 'i3', P],
+  ['m10', 'L', 'm11', 'inL', W], ['m10', 'R', 'm11', 'inR', W], ['m9', 'L', 'm11', 'inL', K], ['m9', 'R', 'm11', 'inR', K],
+  ['m11', 'L', 'm12', 'L', D], ['m11', 'R', 'm12', 'R', D],
+  ['m8', 'L', 'm13', 'in', P], ['m11', 'L', 'm14', 'a', C], ['m3', 'y', 'm14', 'b', M],
+  ['m3', 'x', 'm15', 'a', C], ['m3', 'z', 'm15', 'b', K],
+]);
+
+/* E · OFICINA — percussão modular peça por peça: TOPO gera os ritmos, bumbo/caixa/pratos/metal separados,
+ * mesa com envio para reverb curto, compressor com sidechain do bumbo, limiter. FITA e ESPECTRO no master. */
+const DEMO_PERC = mk([
+  ['m1', 'CLOCK', 0, 0, { bpm: 124 }],
+  ['m2', 'TOPO', 1, 0, { x: 0.35, y: 0.6, dbd: 0.6, dsd: 0.55, dhh: 0.75, chaos: 0.15 }],
+  ['m3', 'KICK', 3, 0, { tune: 50, decay: 0.45, punch: 0.7 }],
+  ['m4', 'SNARE', 5, 0, { tune: 190, decay: 0.2, snappy: 0.65 }],
+  ['m5', 'HATS', 7, 0, { tune: 280, cdec: 0.04, odec: 0.35, level: 0.6 }],
+  ['m6', 'EUCLID', 9, 0, { steps: 8, fill: 3, rot: 1 }],
+  ['m7', 'METAL', 11, 0, { tune: 180, ratio: 6, index: 0.5, decay: 0.25, level: 0.6 }],
+  ['m8', 'MOEDA', 13, 0, { prob: 0.25 }],
+  ['m9', 'DRIVE', 14, 0, { drive: 0.45, type: 0, tone: 0.6 }],
+  ['m10', 'CONSOLE', 0, 2, { v0: 0.9, v1: 0.8, p1: -0.2, s1: 0.3, v2: 0.55, p2: 0.35, v3: 0.45, p3: -0.5, s3: 0.5, ret: 0.5 }],
+  ['m11', 'REVERB', 4, 2, { decay: 1.8, size: 0.35, damp: 0.5, shimmer: 0, mix: 1 }],
+  ['m12', 'COMP', 7, 2, { thr: -14, ratio: 4, atk: 0.005, rel: 0.12, makeup: 3 }],
+  ['m13', 'LIMIT', 9, 2, { gain: 3, ceil: -0.8 }],
+  ['m14', 'OUTPUT', 11, 2, { vol: 0.75 }],
+  ['m15', 'FITA', 13, 2, { time: 6 }],
+  ['m16', 'ESPECTRO', 4, 4, { mode: 0 }],
+], [
+  ['m1', 'x4', 'm2', 'clk', O], ['m1', 'x2', 'm6', 'clk', Y],
+  ['m2', 'bd', 'm3', 'trig', R], ['m2', 'acc', 'm3', 'accent', O], ['m2', 'sd', 'm4', 'trig', R], ['m2', 'hh', 'm5', 'ch', Y],
+  ['m6', 'gate', 'm5', 'oh', Y], ['m2', 'hh', 'm8', 'trig', Y], ['m8', 'a', 'm7', 'trig', R],
+  ['m3', 'out', 'm9', 'in', B],
+  ['m9', 'out', 'm10', 'i1', B], ['m4', 'out', 'm10', 'i2', W], ['m5', 'out', 'm10', 'i3', Y], ['m7', 'out', 'm10', 'i4', P],
+  ['m10', 'send', 'm11', 'inL', O], ['m11', 'L', 'm10', 'retL', C], ['m11', 'R', 'm10', 'retR', C],
+  ['m10', 'L', 'm12', 'inL', G], ['m10', 'R', 'm12', 'inR', G], ['m3', 'out', 'm12', 'sc', R],
+  ['m12', 'L', 'm13', 'inL', D], ['m12', 'R', 'm13', 'inR', D], ['m13', 'L', 'm14', 'L', D], ['m13', 'R', 'm14', 'R', D],
+  ['m13', 'L', 'm15', 'inL', G], ['m13', 'R', 'm15', 'inR', G], ['m13', 'L', 'm16', 'in', G],
+]);
+
+/* F · AMPLO — som estéreo: gotas no chorus e no eco ping-pong; drone pelo deslocador de frequência
+ * (↑ na esquerda, ↓ na direita = barber pole) e phaser; a MARÉ mexe em tudo em quadratura.
+ * O VETOR (estereograma) fica no caminho do master e mostra a largura da imagem. */
+const DEMO_WIDE = mk([
+  ['m1', 'GOTAS', 0, 0, { dens: 3, decay: 1.6, range: 3, scale: 6, spread: 0.9 }],
+  ['m2', 'ENSEMBLE', 2, 0, { rate: 0.35, depth: 0.6, mix: 0.5, spread: 0.9 }],
+  ['m3', 'DELAY', 4, 0, { time: 0.38, fb: 0.55, mix: 0.4, spread: 1, wow: 0.3 }],
+  ['m4', 'DRONE', 6, 0, { tune: -2, chord: 4, tone: 0.3, detune: 0.4 }],
+  ['m5', 'BODE', 8, 0, { shift: 0.06, fb: 0.3, mix: 0.6 }],
+  ['m6', 'LFO', 9, 0, { rate: 0.03 }],
+  ['m7', 'PHASER', 10, 0, { rate: 0.12, depth: 0.5, fb: 0.6, stages: 2, spread: 0.8 }],
+  ['m8', 'WIDTH', 12, 0, { width: 1.6, bass: 120 }],
+  ['m9', 'MARE', 13, 0, { rate: 0.05 }],
+  ['m10', 'REVERB', 0, 2, { decay: 9, size: 0.8, shimmer: 0.25, mix: 0.4 }],
+  ['m11', 'VETOR', 3, 2, { gain: 1.4, trail: 0.6 }],
+  ['m12', 'MANDALA', 5, 2, { sym: 6, spin: 0.1 }],
+  ['m13', 'OUTPUT', 7, 2, { vol: 0.8 }],
+], [
+  ['m1', 'L', 'm2', 'inL', K], ['m1', 'R', 'm2', 'inR', K], ['m2', 'L', 'm3', 'inL', K], ['m2', 'R', 'm3', 'inR', K],
+  ['m4', 'L', 'm5', 'in', P], ['m6', 'bi', 'm5', 'fm', M], ['m5', 'up', 'm7', 'inL', B], ['m5', 'down', 'm7', 'inR', C],
+  ['m7', 'L', 'm8', 'inL', B], ['m7', 'R', 'm8', 'inR', C],
+  ['m9', 'p0', 'm7', '@center', M, 0.3], ['m9', 'p90', 'm2', '@depth', M, 0.4], ['m9', 'p180', 'm8', '@width', M, 0.3],
+  ['m3', 'L', 'm10', 'inL', W], ['m3', 'R', 'm10', 'inR', W], ['m8', 'L', 'm10', 'inL', P], ['m8', 'R', 'm10', 'inR', P],
+  ['m10', 'L', 'm11', 'inL', G], ['m10', 'R', 'm11', 'inR', G], ['m11', 'L', 'm13', 'L', D], ['m11', 'R', 'm13', 'R', D],
+  ['m11', 'L', 'm12', 'a', G], ['m11', 'R', 'm12', 'b', C],
+]);
+
+/* G · BERLIM — escola de sequenciador: SEQ-8 transposto por uma CHAVE a cada 16 tempos, quantizado,
+ * vira acorde; dois VCOs serra no LADDER com ADSR. Eco sincronizado. SCOPE e ESPECTRO (antes × depois do filtro). */
+const DEMO_SEQ = mk([
+  ['m1', 'CLOCK', 0, 0, { bpm: 128 }],
+  ['m2', 'DIVIDER', 1, 0, {}],
+  ['m3', 'SEQ', 2, 0, { scale: 2, range: 2, glide: 0.1, s0: 0, s1: 0.5, s2: 0.25, s3: 0.62, s4: 0.12, s5: 0.75, s6: 0.37, s7: 0.5, g1: 1, g4: 1, g6: 1 }],
+  ['m4', 'SWITCH', 6, 0, { len: 2 }],
+  ['m5', 'QUANT', 7, 0, { scale: 2 }],
+  ['m6', 'CHORD', 8, 0, { scale: 2, type: 0, inv: 1 }],
+  ['m7', 'VCO', 9, 0, { tune: -2, shape: 2 }],
+  ['m8', 'VCO', 11, 0, { tune: -2, shape: 2.6, fine: 7 }],
+  ['m9', 'ADSR', 13, 0, { atk: 0.004, dec: 0.25, sus: 0.2, rel: 0.3 }],
+  ['m10', 'LADDER', 14, 0, { cut: 300, res: 0.7, drive: 0.4, amt: 0.6 }],
+  ['m11', 'VCA', 15, 0, { gain: 0.9 }],
+  ['m12', 'LFO', 16, 0, { rate: 0.03 }],
+  ['m13', 'DELAY', 0, 2, { div: 3, fb: 0.5, mix: 0.35, spread: 0.8 }],
+  ['m14', 'REVERB', 2, 2, { decay: 3.5, size: 0.5, mix: 0.25, shimmer: 0 }],
+  ['m15', 'OUTPUT', 5, 2, { vol: 0.75 }],
+  ['m16', 'SCOPE', 7, 2, { time: 0.15 }],
+  ['m17', 'ESPECTRO', 9, 2, { mode: 1 }],
+], [
+  ['m1', 'x4', 'm2', 'clk', O], ['m1', 'x4', 'm3', 'clk', O], ['m1', 'x1', 'm13', 'clk', Y],
+  ['m2', 'd16', 'm4', 'clk', Y], ['m4', 'cv', 'm3', 'trans', C],
+  ['m3', 'pitch', 'm5', 'in', C], ['m5', 'out', 'm6', 'in', C], ['m6', 'n1', 'm7', 'pitch', C], ['m6', 'n3', 'm8', 'pitch', C],
+  ['m3', 'gate', 'm9', 'gate', R],
+  ['m7', 'out', 'm10', 'in', B], ['m8', 'out', 'm10', 'in', P], ['m9', 'env', 'm10', 'cv', K],
+  ['m10', 'lp', 'm11', 'in', G], ['m9', 'env', 'm11', 'cv', K], ['m12', 'uni', 'm10', '@cut', M, 0.25],
+  ['m11', 'out', 'm13', 'inL', G], ['m13', 'L', 'm14', 'inL', W], ['m13', 'R', 'm14', 'inR', W],
+  ['m14', 'L', 'm15', 'L', D], ['m14', 'R', 'm15', 'R', D],
+  ['m11', 'out', 'm16', 'a', G], ['m9', 'env', 'm16', 'b', K], ['m10', 'lp', 'm17', 'in', G], ['m7', 'out', 'm17', 'b', B],
+]);
+
+/* H · POEIRA — lo-fi: S&H de ruído → quantizador → slew toca um VCO quase senoide; a MOEDA decide
+ * quais notas soam; vinil, saturação de fita; LÓGICA liga o REPETE (stutter) e a NÉVOA espalha grãos. */
+const DEMO_LOFI = mk([
+  ['m1', 'CLOCK', 0, 0, { bpm: 78 }],
+  ['m2', 'SH', 1, 0, { glide: 0 }],
+  ['m3', 'QUANT', 1, 1, { scale: 5 }],
+  ['m4', 'SLEW', 2, 0, { rise: 0.08, fall: 0.08 }],
+  ['m5', 'MOEDA', 2, 1, { prob: 0.6 }],
+  ['m6', 'VCO', 3, 0, { tune: -1, shape: 0.3 }],
+  ['m7', 'LPG', 5, 0, { decay: 1.1, mode: 1, res: 0.2 }],
+  ['m8', 'LOGIC', 6, 0, {}],
+  ['m9', 'POEIRA', 7, 0, { crackle: 0.45, hiss: 0.25, warm: 0.55, crush: 0.25 }],
+  ['m10', 'DRIVE', 8, 0, { drive: 0.3, type: 0, tone: 0.5 }],
+  ['m11', 'REPEAT', 9, 0, { div: 3, mix: 1, drop: 0.2 }],
+  ['m12', 'GRAIN', 11, 0, { dens: 6, size: 0.3, spray: 0.5, rev: 0.4, mix: 0.5 }],
+  ['m13', 'MIX', 14, 0, { l1: 0.8, p1: -0.6, l2: 0.8, p2: 0.6, l3: 0.6, p3: -0.9, l4: 0.6, p4: 0.9, master: 0.55 }],
+  ['m14', 'REVERB', 0, 2, { decay: 4, size: 0.6, damp: 0.6, shimmer: 0, mix: 0.3 }],
+  ['m15', 'EQ', 3, 2, { lg: 2, hg: -4, hp: 80 }],
+  ['m16', 'OUTPUT', 5, 2, { vol: 0.65 }],
+  ['m17', 'FITA', 7, 2, { time: 10 }],
+  ['m18', 'CASCATA', 10, 2, { pal: 1 }],
+], [
+  ['m1', 'x2', 'm2', 'trig', Y], ['m2', 'sh', 'm3', 'in', C], ['m3', 'out', 'm4', 'in', C], ['m4', 'out', 'm6', 'pitch', C],
+  ['m1', 'x2', 'm5', 'trig', Y], ['m5', 'a', 'm7', 'ping', R], ['m6', 'out', 'm7', 'in', B],
+  ['m5', 'b', 'm8', 'a', O], ['m1', 'd4', 'm8', 'b', O],
+  ['m7', 'out', 'm9', 'in', G], ['m9', 'out', 'm10', 'in', O],
+  ['m10', 'out', 'm11', 'inL', O], ['m1', 'x1', 'm11', 'clk', Y], ['m8', 'and', 'm11', 'hold', R],
+  ['m10', 'out', 'm12', 'in', O],
+  ['m11', 'L', 'm13', 'i1', W], ['m11', 'R', 'm13', 'i2', W], ['m12', 'L', 'm13', 'i3', K], ['m12', 'R', 'm13', 'i4', K],
+  ['m13', 'L', 'm14', 'inL', W], ['m13', 'R', 'm14', 'inR', W], ['m14', 'L', 'm15', 'inL', G], ['m14', 'R', 'm15', 'inR', G],
+  ['m15', 'L', 'm16', 'L', D], ['m15', 'R', 'm16', 'R', D], ['m15', 'L', 'm17', 'inL', G], ['m15', 'R', 'm17', 'inR', G], ['m15', 'L', 'm18', 'in', G],
+]);
+
+/* I · CARRILHÃO — sinos e cordas modais: dois EUCLID em métricas diferentes tocam dois RESSOA (sino e corda),
+ * TURING + ACORDES dão as notas, FUNÇÃO em ciclo cruza um no outro; o coro é "duckado" pelos sinos. */
+const DEMO_BELLS = mk([
+  ['m1', 'CLOCK', 0, 0, { bpm: 70 }],
+  ['m2', 'EUCLID', 1, 0, { steps: 7, fill: 3 }],
+  ['m3', 'EUCLID', 3, 0, { steps: 16, fill: 5, rot: 2, prob: 0.7 }],
+  ['m4', 'TURING', 5, 0, { change: 0.05, range: 2, scale: 4 }],
+  ['m5', 'RESON', 7, 0, { tune: -1, struct: 0.9, decay: 0.75, bright: 0.6 }],
+  ['m6', 'RESON', 9, 0, { tune: 0, struct: 0.1, decay: 0.5, bright: 0.45 }],
+  ['m7', 'CHORD', 11, 0, { scale: 4, type: 0 }],
+  ['m8', 'FUNC', 12, 0, { rise: 4, fall: 6, curve: 0.3, cycle: 1 }],
+  ['m9', 'XFADE', 14, 0, {}],
+  ['m10', 'FOLLOW', 15, 0, { atk: 0.01, rel: 0.6 }],
+  ['m11', 'DRONE', 0, 2, { tune: -2, chord: 2, tone: 0.3 }],
+  ['m12', 'DUCK', 2, 2, { depth: 0.6, rel: 0.5, thr: 0.1 }],
+  ['m13', 'REVERB', 4, 2, { decay: 18, size: 0.9, shimmer: 0.45, mix: 0.5 }],
+  ['m14', 'OUTPUT', 7, 2, { vol: 0.8 }],
+  ['m15', 'MANDALA', 9, 2, { sym: 8, spin: -0.12 }],
+  ['m16', 'ESPECTRO', 11, 2, { mode: 1, smooth: 0.8 }],
+], [
+  ['m1', 'x2', 'm2', 'clk', Y], ['m1', 'x4', 'm3', 'clk', O], ['m2', 'gate', 'm4', 'clk', Y],
+  ['m2', 'gate', 'm5', 'trig', R], ['m4', 'cv', 'm5', 'pitch', C],
+  ['m3', 'gate', 'm6', 'trig', R], ['m4', 'cv', 'm7', 'in', C], ['m7', 'n3', 'm6', 'pitch', C],
+  ['m5', 'L', 'm9', 'a', P], ['m6', 'L', 'm9', 'b', B], ['m8', 'out', 'm9', '@fade', M, 0.5],
+  ['m5', 'L', 'm10', 'in', P], ['m10', 'env', 'm13', '@mix', M, 0.3],
+  ['m11', 'L', 'm12', 'inL', K], ['m11', 'R', 'm12', 'inR', K], ['m5', 'L', 'm12', 'sc', P],
+  ['m9', 'out', 'm13', 'inL', W], ['m12', 'L', 'm13', 'inL', K], ['m12', 'R', 'm13', 'inR', K],
+  ['m6', 'R', 'm13', 'inR', B], ['m5', 'R', 'm13', 'inR', P],
+  ['m13', 'L', 'm14', 'L', D], ['m13', 'R', 'm14', 'R', D],
+  ['m13', 'L', 'm15', 'a', C], ['m8', 'out', 'm15', 'b', M], ['m13', 'L', 'm16', 'in', C],
+]);
+
+/* J · ESTÚDIO — patch grande (≈25 módulos) para testar desempenho: bateria, baixo FM no ladder, coro
+ * seguindo a harmonia com sidechain, gotas, mesa com eco→reverb em série no envio, cadeia de master
+ * e todos os visualizadores ligados. */
+const DEMO_STUDIO = mk([
+  ['m1', 'CLOCK', 0, 0, { bpm: 110 }],
+  ['m2', 'DRUMS', 1, 0, { swing: 0.1, chance: 0.06, vol: 0.8 }],
+  ['m3', 'SEQ', 7, 0, { scale: 2, range: 1, glide: 0.05, s0: 0, s1: 0, s2: 0.6, s3: 0.25, s4: 0, s5: 0.85, s6: 0.4, s7: 0.15 }],
+  ['m4', 'MACRO', 11, 0, { model: 2, tune: -3, harm: 0.25, timbre: 0.4, morph: 0.35, decay: 0.3 }],
+  ['m5', 'LADDER', 13, 0, { cut: 400, res: 0.5, drive: 0.5 }],
+  ['m6', 'LFO', 14, 0, { rate: 0.07 }],
+  ['m7', 'SH', 15, 0, { glide: 0.3 }],
+  ['m8', 'DRONE', 16, 0, { tune: -1, chord: 2, tone: 0.4 }],
+  ['m9', 'DUCK', 18, 0, { depth: 0.8, rel: 0.3 }],
+  ['m10', 'ENSEMBLE', 20, 0, { mix: 0.5, depth: 0.5 }],
+  ['m11', 'GOTAS', 22, 0, { dens: 0.8, scale: 2, tune: 1, decay: 2 }],
+  ['m12', 'CONSOLE', 7, 2, { v0: 0.8, p0: -1, v1: 0.8, p1: 1, v2: 0.8, s2: 0.15, v3: 0.5, p3: -1, s3: 0.3, v4: 0.5, p4: 1, s4: 0.3, v5: 0.45, s5: 0.6, ret: 0.55 }],
+  ['m13', 'DELAY', 11, 2, { div: 3, mix: 1, fb: 0.45, tone: 0.45 }],
+  ['m14', 'REVERB', 13, 2, { mix: 1, decay: 5, size: 0.7, shimmer: 0.2 }],
+  ['m15', 'EQ', 16, 2, { hp: 30, lg: 1.5, hg: 1.5 }],
+  ['m16', 'COMP', 18, 2, { thr: -15, ratio: 3, makeup: 3 }],
+  ['m17', 'LIMIT', 20, 2, { gain: 2, ceil: -0.8 }],
+  ['m18', 'OUTPUT', 22, 2, { vol: 0.75 }],
+  ['m19', 'VETOR', 20, 3, { gain: 1.2 }],
+  ['m20', 'ESPECTRO', 11, 4, { mode: 0 }],
+  ['m21', 'CASCATA', 14, 4, { pal: 3 }],
+  ['m22', 'FITA', 17, 4, { time: 12 }],
+  ['m23', 'SCOPE', 0, 3, { time: 0.2 }],
+  ['m24', 'MANDALA', 2, 3, { sym: 5, spin: 0.2 }],
+  ['m25', 'FASE', 4, 3, { tau: 90 }],
+], [
+  ['m1', 'x4', 'm2', 'clk', O], ['m1', 'x2', 'm3', 'clk', Y], ['m1', 'x1', 'm13', 'clk', Y], ['m1', 'd4', 'm7', 'trig', Y],
+  ['m3', 'pitch', 'm4', 'pitch', C], ['m3', 'gate', 'm4', 'trig', R], ['m4', 'out', 'm5', 'in', B],
+  ['m6', 'uni', 'm5', '@cut', M, 0.35], ['m3', 'pitch', 'm7', 'in', C], ['m7', 'sh', 'm8', 'pitch', C],
+  ['m8', 'L', 'm9', 'inL', P], ['m8', 'R', 'm9', 'inR', P], ['m2', 'gbd', 'm9', 'trig', R],
+  ['m9', 'L', 'm10', 'inL', P], ['m9', 'R', 'm10', 'inR', P],
+  ['m2', 'L', 'm12', 'i1', W], ['m2', 'R', 'm12', 'i2', W], ['m5', 'lp', 'm12', 'i3', B],
+  ['m10', 'L', 'm12', 'i4', P], ['m10', 'R', 'm12', 'i5', P], ['m11', 'L', 'm12', 'i6', K],
+  ['m12', 'send', 'm13', 'inL', O], ['m13', 'L', 'm14', 'inL', C], ['m13', 'R', 'm14', 'inR', C],
+  ['m14', 'L', 'm12', 'retL', C], ['m14', 'R', 'm12', 'retR', C],
+  ['m12', 'L', 'm15', 'inL', G], ['m12', 'R', 'm15', 'inR', G], ['m15', 'L', 'm16', 'inL', G], ['m15', 'R', 'm16', 'inR', G],
+  ['m16', 'L', 'm17', 'inL', D], ['m16', 'R', 'm17', 'inR', D], ['m17', 'L', 'm18', 'L', D], ['m17', 'R', 'm18', 'R', D],
+  ['m17', 'L', 'm19', 'inL', G], ['m17', 'R', 'm19', 'inR', G], ['m17', 'L', 'm20', 'in', G], ['m17', 'L', 'm21', 'in', G],
+  ['m17', 'L', 'm22', 'inL', G], ['m17', 'R', 'm22', 'inR', G],
+  ['m4', 'out', 'm23', 'a', B], ['m5', 'lp', 'm23', 'b', G], ['m9', 'L', 'm24', 'a', P], ['m2', 'bd', 'm24', 'b', R], ['m5', 'lp', 'm25', 'in', G],
+]);
+
+export const DEMOS = [
+  { key: 'A', name: 'PAISAGEM', desc: 'Ambient: pulso euclidiano, drone, eco, névoa granular e catedral', patch: DEMO },
+  { key: 'B', name: 'BATIDA', desc: 'Bateria, sidechain, baixo FM, mesa com envio, EQ → compressor → limiter', patch: DEMO_BEAT },
+  { key: 'C', name: 'TIMBRE', desc: 'Vogais, dobra e formantes girando em quadratura · ESPECTRO cru × processado, CASCATA', patch: DEMO_TIMBRE },
+  { key: 'D', name: 'ATRATORES', desc: 'Lorenz, autômato, mapa logístico e bola quicando tocando metal e sinos · FASE, MANDALA, XY', patch: DEMO_CHAOS },
+  { key: 'E', name: 'OFICINA', desc: 'Percussão peça por peça: TOPO, bumbo, caixa, pratos, metal, mesa, sidechain · FITA', patch: DEMO_PERC },
+  { key: 'F', name: 'AMPLO', desc: 'Estéreo: ping-pong, chorus, barber pole com BODE, M/S · VETOR (estereograma)', patch: DEMO_WIDE },
+  { key: 'G', name: 'BERLIM', desc: 'SEQ-8 transposto pela CHAVE → acordes → 2 VCOs no LADDER com ADSR · SCOPE, ESPECTRO', patch: DEMO_SEQ },
+  { key: 'H', name: 'POEIRA', desc: 'Lo-fi: S&H → quantizador, moeda, vinil, fita, stutter lógico e grãos · FITA, CASCATA', patch: DEMO_LOFI },
+  { key: 'I', name: 'CARRILHÃO', desc: 'Sinos e cordas modais em métricas cruzadas, crossfade por função, coro duckado · MANDALA', patch: DEMO_BELLS },
+  { key: 'J', name: 'ESTÚDIO', desc: 'Patch grande (25 módulos) com todos os visualizadores — bom para testar o desempenho', patch: DEMO_STUDIO },
+];

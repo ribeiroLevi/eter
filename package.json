@@ -1,0 +1,13 @@
+{
+  "name": "eter-synth",
+  "version": "0.1.0",
+  "description": "ÉTER — sintetizador modular ambient (desktop)",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.2.3"
+  }
+}
